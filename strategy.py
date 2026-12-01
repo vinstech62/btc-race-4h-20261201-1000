@@ -125,6 +125,7 @@ class Scalper:
             self.pending[cid] = (kind, idx)
             spent += notional
             buys.append({"side": "buy", "symbol": SYMBOL,
+                         "client_id": cid,
                          "notional_quote_units": notional,
                          "max_slippage_bps": MAX_SLIPPAGE_BPS})
 
@@ -132,15 +133,16 @@ class Scalper:
             cid = state.client_id()
             self.pending[cid] = (kind, idx)
             sells.append({"side": "sell", "symbol": SYMBOL, "qty": qty,
+                          "client_id": cid,
                           "max_slippage_bps": MAX_SLIPPAGE_BPS})
 
         # Core: buy once, on the first tradable bar, and hold to the end.
+        # Exactly CORE_NOTIONAL or nothing: a smaller buy would leave the
+        # core short and strand the sleeves' cash plan.
         core_pending = any(k == "core_buy" for k, _ in self.pending.values())
         if not self.core_done and not core_pending:
             if cash - spent >= CORE_NOTIONAL:
                 buy(CORE_NOTIONAL, "core_buy", None)
-            elif cash - spent >= 100_000_000:
-                buy(cash - spent, "core_buy", None)
 
         # Sleeves: exit first, then (re-)enter; sells never fund same-reply buys.
         topup_sent = any(k == "topup_sell" for k, _ in self.pending.values())
